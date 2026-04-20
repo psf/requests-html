@@ -486,18 +486,22 @@ class HTML(BaseParser):
                 break
 
     def __next__(self):
-        return self.next(fetch=True, next_symbol=self.next_symbol).html
+        try:
+            return self.next(fetch=True, next_symbol=self.next_symbol).html
+        except AttributeError:
+            raise StopIteration
 
     def __aiter__(self):
         return self
 
     async def __anext__(self):
-        while True:
-            url = self.next(fetch=False, next_symbol=self.next_symbol)
-            if not url:
-                break
-            response = await self.session.get(url)
-            return response.html
+        url = self.next(fetch=False, next_symbol=self.next_symbol)
+        if not url:
+            raise StopAsyncIteration
+        response = await self.session.get(url)
+        # Advance iterator state so subsequent __anext__ calls move forward.
+        self.__dict__.update(response.html.__dict__)
+        return response.html
 
     def add_next_symbol(self, next_symbol):
         self.next_symbol.append(next_symbol)
