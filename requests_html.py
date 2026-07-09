@@ -54,11 +54,8 @@ _Next = Union['HTML', List[str]]
 _NextSymbol = List[str]
 
 # Sanity checking.
-try:
-    assert sys.version_info.major == 3
-    assert sys.version_info.minor > 5
-except AssertionError:
-    raise RuntimeError('Requests-HTML requires Python 3.6+!')
+if sys.version_info < (3, 10):
+    raise RuntimeError('Requests-HTML requires Python 3.10+!')
 
 
 class MaxRetries(Exception):
@@ -566,13 +563,14 @@ class HTML(BaseParser):
         # |      * ``sameSite`` (str): ``'Strict'`` or ``'Lax'``
         cookie_render = {}
         def __convert(cookiejar, key):
-            try:
-                v = eval ("cookiejar."+key)
-                if not v: kv = ''
-                else: kv = {key: v}
-            except:
-                kv = ''
-            return kv
+            value = getattr(cookiejar, key, None)
+            # Omit only attributes that are absent (None). Falsy non-None
+            # values such as False (secure/httpOnly) or 0 (expires) are
+            # intentionally preserved because they carry semantic meaning for
+            # the browser's setCookie API.
+            if value is None:
+                return {}
+            return {key: value}
 
         keys = [
             'name',
@@ -759,7 +757,7 @@ class BaseSession(requests.Session):
     """
 
     def __init__(self, mock_browser : bool = True, verify : bool = True,
-                 browser_args : list = ['--no-sandbox']):
+                 browser_args: Optional[List[str]] = None):
         super().__init__()
 
         # Mock a web browser's user agent.
@@ -769,7 +767,11 @@ class BaseSession(requests.Session):
         self.hooks['response'].append(self.response_hook)
         self.verify = verify
 
-        self.__browser_args = browser_args
+        self.__browser_args = list(browser_args) if browser_args is not None else ['--no-sandbox']
+
+    @property
+    def browser_args(self):
+        return self.__browser_args
 
 
     def response_hook(self, response, **kwargs) -> HTMLResponse:
@@ -794,8 +796,12 @@ class HTMLSession(BaseSession):
     @property
     def browser(self):
         if not hasattr(self, "_browser"):
-            self.loop = asyncio.get_event_loop()
-            if self.loop.is_running():
+            try:
+                self.loop = asyncio.get_running_loop()
+            except RuntimeError:
+                self.loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(self.loop)
+            else:
                 raise RuntimeError("Cannot use HTMLSession within an existing event loop. Use AsyncHTMLSession instead.")
             self._browser = self.loop.run_until_complete(super().browser)
         return self._browser
@@ -820,7 +826,13 @@ class AsyncHTMLSession(BaseSession):
                 machine, multiplied by 5. """
         super().__init__(*args, **kwargs)
 
-        self.loop = loop or asyncio.get_event_loop()
+        if loop is None:
+            try:
+                loop = asyncio.get_event_loop()
+            except RuntimeError:
+                loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(loop)
+        self.loop = loop
         self.thread_pool = ThreadPoolExecutor(max_workers=workers)
 
     def request(self, *args, **kwargs):

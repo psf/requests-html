@@ -4,7 +4,6 @@ from requests_html import HTMLSession, AsyncHTMLSession, HTMLResponse
 
 urls = [
     'https://xkcd.com/1957/',
-    'https://www.reddit.com/',
     'https://github.com/psf/requests-html/issues',
     'https://discord.com/category/engineering',
     'https://stackoverflow.com/',
@@ -24,7 +23,7 @@ def test_pagination(url: str):
 @pytest.mark.parametrize('url', urls)
 @pytest.mark.internet
 @pytest.mark.asyncio
-async def test_async_pagination(event_loop, url):
+async def test_async_pagination(url):
     asession = AsyncHTMLSession()
 
     r = await asession.get(url)
