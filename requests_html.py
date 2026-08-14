@@ -570,7 +570,7 @@ class HTML(BaseParser):
                 v = eval ("cookiejar."+key)
                 if not v: kv = ''
                 else: kv = {key: v}
-            except:
+            except Exception:
                 kv = ''
             return kv
 
