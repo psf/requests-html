@@ -11,6 +11,7 @@ parse = "*"
 "bs4" = "*"
 "w3lib" = "*"
 pyppeteer = "*"
+lxml = {extras = ["html_clean"], version = "*"}
 "rfc3986" = "*"
 
 [dev-packages]
