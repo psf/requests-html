@@ -322,3 +322,44 @@ async def test_async_browser_session():
     browser = await session.browser
     assert isinstance(browser, Browser)
     await session.close()
+
+
+class _FakeAsyncSession:
+    """Serves a fixed chain of pages without touching the network."""
+
+    def __init__(self, pages):
+        self.pages = pages
+        self.requested = []
+
+    async def get(self, url):
+        self.requested.append(url)
+        page = HTML(session=self, url=url, html=self.pages[url])
+
+        class _Response:
+            html = page
+
+        return _Response()
+
+
+@pytest.mark.asyncio
+async def test_async_pagination_advances_and_stops():
+    pages = {
+        'https://example.com/1': '<a href="/2">next</a>',
+        'https://example.com/2': '<a href="/3">next</a>',
+        'https://example.com/3': '<p>the end</p>',
+    }
+    session = _FakeAsyncSession(pages)
+    start = HTML(session=session, url='https://example.com/1',
+                 html=pages['https://example.com/1'])
+
+    seen = [html.url async for html in start]
+
+    assert seen == ['https://example.com/1', 'https://example.com/2', 'https://example.com/3']
+    assert session.requested == ['https://example.com/2', 'https://example.com/3']
+
+
+@pytest.mark.asyncio
+async def test_async_anext_raises_stop_on_last_page():
+    html = HTML(session=_FakeAsyncSession({}), html='<p>no links here</p>')
+    with pytest.raises(StopAsyncIteration):
+        await html.__anext__()
