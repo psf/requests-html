@@ -348,7 +348,7 @@ class BaseParser:
         if base:
             result = base.attrs.get('href', '').strip()
             if result:
-                return result
+                return urljoin(self.url, result)
 
         # Parse the url to separate out the path
         parsed = urlparse(self.url)._asdict()
