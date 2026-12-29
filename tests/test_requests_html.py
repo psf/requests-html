@@ -151,6 +151,19 @@ def test_absolute_links(url, link, expected):
     assert html.absolute_links.pop() == expected
 
 
+@pytest.mark.parametrize('base,expected', [
+    ('../assets/', 'https://example.com/assets/'),
+    ('/static/', 'https://example.com/static/'),
+    ('//cdn.example.com/files/', 'https://cdn.example.com/files/'),
+])
+def test_relative_base_href(base, expected):
+    doc = "<head><base href='{}'></head><body><a href='page.html'>Next</a></body>"
+    html = HTML(html=doc.format(base), url='https://example.com/docs/index.html')
+
+    assert html.base_url == expected
+    assert html.absolute_links == {expected + 'page.html'}
+
+
 def test_parser():
     doc = """<a href='https://httpbin.org'>httpbin.org\n</a>"""
     html = HTML(html=doc)
